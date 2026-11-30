@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#b7e8a5">
+<title>Garden Snake — HTML5 Game</title>
+<style>
+  :root{
+    --ink:#294333;--muted:#617b65;--panel:#fffdf1;--green:#4d9b58;
+    --green-dark:#28643c;--gold:#f3bd45;--pink:#f18b9b;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;min-height:100vh;display:grid;place-items:center;padding:18px;
+    font-family:ui-rounded,"Trebuchet MS",system-ui,sans-serif;color:var(--ink);
+    background:linear-gradient(135deg,#c8efb8,#f8eebc 52%,#b8e7d0);
+    background-size:200% 200%;animation:skyShift 16s ease-in-out infinite;
+  }
+  @keyframes skyShift{0%,100%{background-position:0% 40%}50%{background-position:100% 60%}}
+  .game{width:min(96vw,600px);padding:19px;background:rgba(255,253,241,.94);
+    border:3px solid #fff;border-radius:28px;box-shadow:0 18px 55px #47734b33}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}
+  h1{font-size:clamp(25px,5vw,34px);margin:0;color:#28643c;line-height:1.1}
+  .subtitle{font-size:12px;font-weight:800;letter-spacing:1.7px;color:#71946b;margin-bottom:4px}
+  .header-actions,.actions{display:flex;gap:7px;flex-wrap:wrap}
+  button{font:inherit;border:0;border-radius:12px;padding:10px 14px;background:#397e4b;color:white;
+    font-weight:800;cursor:pointer;box-shadow:0 3px 0 #245b36;transition:transform .12s,filter .12s}
+  button:hover{filter:brightness(1.07);transform:translateY(-1px)}
+  button:active{transform:translateY(2px);box-shadow:none}
+  button.secondary{background:#e4efda;color:#31583a;box-shadow:0 3px 0 #c2d9b5}
+  button.active{outline:3px solid #f2bd45;outline-offset:1px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+  .stat{padding:8px 5px;text-align:center;border-radius:14px;background:#eff6e6;border:1px solid #d9e9cd}
+  .stat small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#6b8668;font-weight:800}
+  .stat strong{display:block;font-size:21px;color:#315f3b}
+  .board-wrap{position:relative;overflow:hidden;border-radius:19px;border:4px solid #fff;box-shadow:0 4px 0 #c8dfb9}
+  canvas{width:100%;display:block;aspect-ratio:1;touch-action:pan-y}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:25px;background:#f6ffe6df;backdrop-filter:blur(3px)}
+  .overlay h2{font-size:clamp(27px,6vw,36px);margin:0 0 8px;color:#28643c}
+  .overlay p{max-width:340px;color:#526e54;line-height:1.5;margin:0 0 17px}
+  .legend{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin:11px 0 3px;font-size:12px;font-weight:800;color:#58745b}
+  .legend span{white-space:nowrap}
+  .customize{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;margin-top:13px}
+  .skins{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .skins-label{font-size:12px;color:#6b8668;font-weight:900;margin-right:2px}
+  .skin{padding:7px 9px;font-size:12px;background:#e4efda;color:#31583a;box-shadow:0 2px 0 #c2d9b5}
+  .skin[data-skin="classic"]{border-bottom:4px solid #4d9b58}
+  .skin[data-skin="berry"]{border-bottom:4px solid #d86c91}
+  .skin[data-skin="sunshine"]{border-bottom:4px solid #e7ae38}
+  .skin[data-skin="ocean"]{border-bottom:4px solid #4d9fc2}
+  .help{font-size:12px;line-height:1.55;color:#6b8069;margin-top:12px;text-align:center}
+  .pad{display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,35px);gap:5px;margin:12px auto 0;width:max-content}
+  .pad button{padding:0;background:#e1efda;color:#31583a;box-shadow:0 2px 0 #c2d9b5;font-size:17px}
+  .pad .up{grid-column:2;grid-row:1}.pad .left{grid-column:1;grid-row:2}
+  .pad .down{grid-column:2;grid-row:2}.pad .right{grid-column:3;grid-row:2}
+  .statusline{min-height:19px;text-align:center;font-size:12px;font-weight:900;color:#b17a1c;margin-top:5px}
+  @media(min-width:520px){.pad{display:none}}
+  @media(max-width:420px){body{padding:8px}.game{padding:12px;border-radius:20px}.stats{gap:5px}.stat strong{font-size:18px}.header-actions button{padding:8px 10px;font-size:12px}}
+</style>
+</head>
+<body>
+<main class="game">
+  <header>
+    <div><div class="subtitle">A LITTLE ARCADE ADVENTURE</div><h1>🌼 Garden Snake</h1></div>
+    <div class="header-actions">
+      <button class="secondary" id="soundBtn" type="button" aria-label="Toggle sound">🔊 Sound</button>
+      <button class="secondary" id="pauseBtn" type="button">Pause</button>
+      <button id="restartBtn" type="button">↻</button>
+    </div>
+  </header>
+
+  <section class="stats" aria-label="Game statistics">
+    <div class="stat"><small>Score</small><strong id="score">0</strong></div>
+    <div class="stat"><small>Best</small><strong id="best">0</strong></div>
+    <div class="stat"><small>Level</small><strong id="level">1</strong></div>
+    <div class="stat"><small>🪙 Coins</small><strong id="coins">0</strong></div>
+  </section>
+
+  <div class="board-wrap">
+    <canvas id="board" width="480" height="480" aria-label="Cartoon garden snake game board"></canvas>
+    <div class="overlay" id="overlay">
+      <h2 id="overlayTitle">Ready, little snake?</h2>
+      <p id="overlayText">Collect apples, grab shiny coins and find special power-ups. Avoid the garden fence and your own tail!</p>
+      <button id="startBtn" type="button">🌱 Start Game</button>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span>🍎 +10 points</span><span>🪙 +25 points</span><span>🛡️ Shield</span><span>🐢 Slow time</span>
+  </div>
+  <div class="customize">
+    <div class="skins">
+      <span class="skins-label">SNAKE SKIN</span>
+      <button class="skin active" data-skin="classic" type="button">🌿 Leaf</button>
+      <button class="skin" data-skin="berry" type="button">🍓 Berry</button>
+      <button class="skin" data-skin="sunshine" type="button">🌞 Sunny</button>
+      <button class="skin" data-skin="ocean" type="button">💧 Ocean</button>
+    </div>
+  </div>
+  <div class="statusline" id="statusline" aria-live="polite">Find the garden goodies!</div>
+
+  <div class="pad" aria-label="Touch direction controls">
+    <button class="up" data-dir="up" aria-label="Up">▲</button>
+    <button class="left" data-dir="left" aria-label="Left">◀</button>
+    <button class="down" data-dir="down" aria-label="Down">▼</button>
+    <button class="right" data-dir="right" aria-label="Right">▶</button>
+  </div>
+  <div class="help">
+    <b>Move:</b> Arrow keys / WASD / swipe on the board &nbsp;·&nbsp; <b>Pause:</b> Space<br>
+    Coins and power-ups appear as you play. Every 5 apples raises your level and gently increases speed.
+  </div>
+</main>
+
+<script>
+(() => {
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const $ = id => document.getElementById(id);
+  const cells = 24, cell = 20, W = 480;
+  const palettes = {
+    classic:{head:'#67b85d',body:'#83ce70',dark:'#367d45'},
+    berry:{head:'#e77d9d',body:'#f3a6b6',dark:'#a94368'},
+    sunshine:{head:'#f0bd4d',body:'#f7d477',dark:'#b17a24'},
+    ocean:{head:'#56a9c9',body:'#82cce0',dark:'#347c9d'}
+  };
+  let snake, food, coin, power, direction, nextDirection, score=0, level=1, coinCount=0;
+  let running=false, paused=false, timer=null, raf=0, lastFrame=0, elapsed=0;
+  let skin='classic', shield=0, slowUntil=0, soundOn=true, audio=null, best=0;
+  let particles=[], clouds=[], butterflies=[], lastPowerAt=0, apples=0;
+  const storageGet=(key,fallback)=>{try{return localStorage.getItem(key) ?? fallback}catch{return fallback}};
+  const storageSet=(key,value)=>{try{localStorage.setItem(key,String(value))}catch{}};
+  best=Number(storageGet('gardenSnakeBest','0'));
+  $('best').textContent=best;
+
+  for(let i=0;i<5;i++) clouds.push({x:Math.random()*W,y:30+Math.random()*W*.7,s:.6+Math.random()*.8});
+  for(let i=0;i<4;i++) butterflies.push({x:Math.random()*W,y:Math.random()*W,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.25,phase:Math.random()*6});
+
+  function audioContext(){
+    if(!audio){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audio=new AC();}
+    if(audio && audio.state==='suspended')audio.resume();
+    return audio;
+  }
+  function beep(freq=600,duration=.09,wave='sine',volume=.045){
+    if(!soundOn)return;
+    const ac=audioContext();if(!ac)return;
+    const osc=ac.createOscillator(),gain=ac.createGain();
+    osc.type=wave;osc.frequency.setValueAtTime(freq,ac.currentTime);
+    gain.gain.setValueAtTime(volume,ac.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.001,ac.currentTime+duration);
+    osc.connect(gain);gain.connect(ac.destination);osc.start();osc.stop(ac.currentTime+duration);
+  }
+  function soundFruit(){beep(660,.07);setTimeout(()=>beep(880,.1),65)}
+  function soundCoin(){beep(1050,.07,'triangle');setTimeout(()=>beep(1320,.12,'triangle'),65)}
+  function soundPower(){beep(420,.1,'sine');setTimeout(()=>beep(620,.12,'sine'),90);setTimeout(()=>beep(900,.16,'sine'),180)}
+  function soundCrash(){beep(180,.24,'sawtooth',.055)}
+  $('soundBtn').addEventListener('click',()=>{
+    soundOn=!soundOn;$('soundBtn').textContent=soundOn?'🔊 Sound':'🔇 Muted';
+    if(soundOn)beep(700,.08);
+  });
+
+  function reset(){
+    snake=[{x:11,y:12},{x:10,y:12},{x:9,y:12}];
+    direction={x:1,y:0};nextDirection={x:1,y:0};
+    score=0;level=1;coinCount=0;apples=0;shield=0;slowUntil=0;
+    food=null;coin=null;power=null;particles=[];lastPowerAt=performance.now();
+    placeFood();updateStats();draw();
+    $('statusline').textContent='Find the garden goodies!';
+  }
+  function occupied(x,y){return snake.some(p=>p.x===x&&p.y===y)||(food&&food.x===x&&food.y===y)||(coin&&coin.x===x&&coin.y===y)||(power&&power.x===x&&power.y===y)}
+  function randomSpot(){
+    let p,tries=0;do{p={x:Math.floor(Math.random()*cells),y:Math.floor(Math.random()*cells)};tries++}while(occupied(p.x,p.y)&&tries<1000);
+    return p;
+  }
+  function placeFood(){food=randomSpot()}
+  function placeCoin(){coin=randomSpot();coin.expires=performance.now()+10500}
+  function maybePower(){
+    const now=performance.now();
+    if(!power && now-lastPowerAt>14500 && Math.random()<.22){
+      power=randomSpot();power.type=Math.random()<.5?'shield':'slow';power.expires=now+8500;lastPowerAt=now;
+    }
+  }
+  function updateStats(){
+    $('score').textContent=score;$('best').textContent=best;$('level').textContent=level;$('coins').textContent=coinCount;
+  }
+  function addParticles(x,y,color,count=10){
+    for(let i=0;i<count;i++){const a=Math.random()*Math.PI*2,s=.7+Math.random()*2.2;particles.push({x:(x+.5)*cell,y:(y+.5)*cell,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,color,size:2+Math.random()*3})}
+  }
+  function rounded(x,y,w,h,r,color){
+    ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();
+  }
+
+  function drawGarden(t){
+    const grad=ctx.createLinearGradient(0,0,0,W);grad.addColorStop(0,'#bdeaa4');grad.addColorStop(1,'#e1f2b9');
+    ctx.fillStyle=grad;ctx.fillRect(0,0,W,W);
+    // Soft moving sun glow
+    const pulse=.5+.5*Math.sin(t*.0007);
+    ctx.fillStyle=`rgba(255,248,174,${.16+pulse*.12})`;ctx.beginPath();ctx.arc(390,78,55+pulse*8,0,Math.PI*2);ctx.fill();
+    // Garden patch tiles
+    for(let y=0;y<cells;y++)for(let x=0;x<cells;x++){
+      if((x+y)%2===0){ctx.fillStyle='rgba(255,255,255,.075)';ctx.fillRect(x*cell,y*cell,cell,cell)}
+    }
+    // Decorative flower beds at edges
+    for(let i=0;i<12;i++){
+      const x=(i*79+22)%W,y=(i*137+28)%W;
+      drawFlower(x,y,5+Math.sin(t*.001+i)*1.2,t*.001+i);
+    }
+    // Drifting clouds
+    clouds.forEach(c=>{
+      c.x+=.12*c.s;if(c.x>W+50)c.x=-60;
+      ctx.fillStyle='rgba(255,255,255,.38)';
+      ctx.beginPath();ctx.arc(c.x,c.y,12*c.s,0,Math.PI*2);ctx.arc(c.x+13*c.s,c.y-5*c.s,16*c.s,0,Math.PI*2);ctx.arc(c.x+28*c.s,c.y,11*c.s,0,Math.PI*2);ctx.fill();
+    });
+    // Small fluttering butterflies
+    butterflies.forEach((b,i)=>{
+      b.x+=b.vx;b.y+=b.vy+Math.sin(t*.002+b.phase)*.18;
+      if(b.x<8||b.x>W-8)b.vx*=-1;if(b.y<8||b.y>W-8)b.vy*=-1;
+      const flap=Math.sin(t*.025+b.phase)*3;
+      ctx.fillStyle=i%2?'#ef91a8':'#9a83d5';
+      ctx.beginPath();ctx.ellipse(b.x-3,b.y-flap,3,5,-.5,0,Math.PI*2);ctx.ellipse(b.x+3,b.y+flap,3,5,.5,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle='#4b6545';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(b.x,b.y-3);ctx.lineTo(b.x,b.y+4);ctx.stroke();
+    });
+    // Gentle fence border
+    ctx.strokeStyle='#8dba75';ctx.lineWidth=5;ctx.strokeRect(3,3,W-6,W-6);
+    ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1;ctx.strokeRect(9,9,W-18,W-18);
+  }
+  function drawFlower(x,y,r,phase){
+    ctx.save();ctx.translate(x,y);ctx.rotate(phase*.12);
+    ctx.fillStyle='#f4c75e';ctx.beginPath();ctx.arc(0,0,r*.45,0,Math.PI*2);ctx.fill();
+    for(let i=0;i<5;i++){const a=i*Math.PI*2/5;ctx.fillStyle=i%2?'#fff5df':'#f5a2a9';ctx.beginPath();ctx.arc(Math.cos(a)*r*.8,Math.sin(a)*r*.8,r*.55,0,Math.PI*2);ctx.fill()}
+    ctx.restore();
+  }
+  function drawApple(p,t){
+    if(!p)return;const x=(p.x+.5)*cell,y=(p.y+.5)*cell;
+    ctx.save();ctx.translate(x,y);ctx.shadowColor='#e65d5d';ctx.shadowBlur=9;
+    ctx.fillStyle='#e95f61';ctx.beginPath();ctx.arc(-4,1,6,0,Math.PI*2);ctx.arc(4,1,6,0,Math.PI*2);ctx.quadraticCurveTo(0,13,-8,3);ctx.fill();
+    ctx.shadowBlur=0;ctx.strokeStyle='#6a984b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(2,-12);ctx.stroke();
+    ctx.fillStyle='#70b85d';ctx.beginPath();ctx.ellipse(5,-10,5,2.5,-.4,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+  function drawCoin(p,t){
+    if(!p)return;const x=(p.x+.5)*cell,y=(p.y+.5)*cell,r=7+Math.sin(t*.008)*1.2;
+    ctx.save();ctx.translate(x,y);ctx.shadowColor='#e7a928';ctx.shadowBlur=12;
+    ctx.fillStyle='#f6c94e';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;ctx.strokeStyle='#c68b22';ctx.lineWidth=1.5;ctx.stroke();
+    ctx.fillStyle='#a8731d';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('$',0,1);ctx.restore();
+  }
+  function drawPower(p,t){
+    if(!p)return;const x=(p.x+.5)*cell,y=(p.y+.5)*cell;
+    ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(t*.004)*.12);
+    ctx.shadowColor=p.type==='shield'?'#4e9cdb':'#9879cb';ctx.shadowBlur=13;
+    ctx.fillStyle=p.type==='shield'?'#6ab8e9':'#b39ae7';ctx.beginPath();ctx.arc(0,0,9+Math.sin(t*.01),0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;ctx.fillStyle='white';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(p.type==='shield'?'S':'Ⅱ',0,0);ctx.restore();
+  }
+  function drawSnake(t){
+    const colors=palettes[skin];
+    snake.forEach((p,i)=>{
+      const x=p.x*cell+2,y=p.y*cell+2,w=16;
+      const shade=i===0?colors.head:colors.body;
+      ctx.save();
+      if(i===0){ctx.shadowColor=colors.dark;ctx.shadowBlur=8}
+      rounded(x,y,w,w,i===0?7:6,shade);ctx.shadowBlur=0;
+      // Little belly highlight
+      if(i>0&&i%3===0){ctx.fillStyle='rgba(255,255,255,.28)';ctx.beginPath();ctx.ellipse(x+8,y+8,4,2,0,0,Math.PI*2);ctx.fill()}
+      if(i===0){
+        ctx.fillStyle='white';let eyes;
+        if(direction.x===1)eyes=[[x+11,y+4],[x+11,y+12]];
+        else if(direction.x===-1)eyes=[[x+5,y+4],[x+5,y+12]];
+        else if(direction.y===-1)eyes=[[x+4,y+5],[x+12,y+5]];
+        else eyes=[[x+4,y+11],[x+12,y+11]];
+        eyes.forEach(([ex,ey])=>{ctx.beginPath();ctx.arc(ex,ey,3,0,Math.PI*2);ctx.fill()});
+        ctx.fillStyle='#263b2c';eyes.forEach(([ex,ey])=>{ctx.beginPath();ctx.arc(ex+1,ey,1.4,0,Math.PI*2);ctx.fill()});
+        // tiny smile
+        ctx.strokeStyle=colors.dark;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(x+8,y+9,4,.2,1.1);ctx.stroke();
+        if(shield>0){ctx.strokeStyle='#4e9cdb';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x+8,y+8,12+Math.sin(t*.01)*1.5,0,Math.PI*2);ctx.stroke()}
+      }
+      ctx.restore();
+    });
+  }
+  function draw(t=performance.now()){
+    drawGarden(t);drawApple(food,t);drawCoin(coin,t);drawPower(power,t);drawSnake(t);
+    particles=particles.filter(p=>p.life>0);
+    particles.forEach(p=>{ctx.globalAlpha=p.life;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill();p.x+=p.vx;p.y+=p.vy;p.life-=.025});
+    ctx.globalAlpha=1;
+  }
+  function animate(t){
+    if(t-lastFrame>25){draw(t);lastFrame=t}
+    raf=requestAnimationFrame(animate);
+  }
+
+  function setDirection(dir){
+    const dirs={up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
+    const d=dirs[dir];if(!d)return;
+    if(d.x===-direction.x&&d.y===-direction.y)return;
+    nextDirection=d;
+  }
+  function updateLevel(){
+    const newLevel=Math.floor(apples/5)+1;
+    if(newLevel!==level){level=newLevel;$('statusline').textContent=`🌟 Garden level ${level}! A little quicker now.`;beep(740,.13,'triangle');restartTimer()}
+  }
+  function tick(){
+    if(!running||paused)return;
+    direction=nextDirection;
+    const head={x:snake[0].x+direction.x,y:snake[0].y+direction.y};
+    const ate=head.x===food.x&&head.y===food.y;
+    const gotCoin=coin&&head.x===coin.x&&head.y===coin.y;
+    const gotPower=power&&head.x===power.x&&head.y===power.y;
+    const body=(ate||gotCoin||gotPower)?snake:snake.slice(0,-1);
+    const hitWall=head.x<0||head.x>=cells||head.y<0||head.y>=cells;
+    const hitBody=body.some(p=>p.x===head.x&&p.y===head.y);
+    if(hitWall||hitBody){
+      if(shield>0){shield=0;addParticles(snake[0].x,snake[0].y,'#70bce8',18);$('statusline').textContent='🛡️ Shield saved you!';beep(300,.12,'triangle')}
+      else{gameOver();return}
+    }
+    snake.unshift(head);
+    if(ate){
+      score+=10;apples++;addParticles(food.x,food.y,'#f06e70',12);placeFood();soundFruit();updateLevel();
+    }else if(!gotCoin&&!gotPower)snake.pop();
+    if(gotCoin){
+      score+=25;coinCount++;addParticles(coin.x,coin.y,'#f5c44e',16);coin=null;soundCoin();
+      $('statusline').textContent='🪙 Shiny! +25 points and one coin.';
+    }
+    if(gotPower){
+      if(power.type==='shield'){shield=1;$('statusline').textContent='🛡️ Shield active — blocks one crash.'}
+      else{slowUntil=performance.now()+6500;$('statusline').textContent='🐢 Slow time — enjoy 6 seconds!'}
+      addParticles(power.x,power.y,'#9b8ce0',18);power=null;soundPower();
+    }
+    if(!coin&&Math.random()<.035)placeCoin();
+    maybePower();
+    if(coin&&performance.now()>coin.expires)coin=null;
+    if(power&&performance.now()>power.expires)power=null;
+    if(score>best){best=score;storageSet('gardenSnakeBest',best)}
+    updateStats();
+  }
+  function speedMs(){
+    const base=Math.max(115,190-(level-1)*8);
+    return performance.now()<slowUntil?base+95:base;
+  }
+  function restartTimer(){clearInterval(timer);timer=setInterval(tick,speedMs())}
+  function showOverlay(title,message,button){$('overlayTitle').textContent=title;$('overlayText').textContent=message;$('startBtn').textContent=button;$('overlay').style.display='flex'}
+  function start(){
+    if(!running){running=true;paused=false;audioContext();restartTimer()}
+    else if(paused){paused=false;restartTimer()}
+    $('overlay').style.display='none';$('pauseBtn').textContent='Pause';
+  }
+  function gameOver(){
+    running=false;paused=false;clearInterval(timer);soundCrash();$('pauseBtn').textContent='Pause';
+    showOverlay('Oops! Garden adventure over',`You scored ${score} points, collected ${coinCount} coins and reached level ${level}. Ready for another go?`,'🌼 Play Again');
+  }
+  function togglePause(){
+    if(!running)return;paused=!paused;
+    if(paused){clearInterval(timer);showOverlay('Taking a break?','Your garden is waiting right here.','Resume');$('pauseBtn').textContent='Resume'}
+    else{$('overlay').style.display='none';restartTimer();$('pauseBtn').textContent='Pause'}
+  }
+  $('startBtn').addEventListener('click',()=>{
+    if(!running&&$('overlayTitle').textContent.startsWith('Oops'))reset();
+    start();
+  });
+  $('pauseBtn').addEventListener('click',togglePause);
+  $('restartBtn').addEventListener('click',()=>{
+    clearInterval(timer);running=false;paused=false;reset();
+    showOverlay('Ready, little snake?','Collect apples, grab shiny coins and find special power-ups.','🌱 Start Game');
+    $('pauseBtn').textContent='Pause';
+  });
+  document.querySelectorAll('.skin').forEach(btn=>btn.addEventListener('click',()=>{
+    skin=btn.dataset.skin;document.querySelectorAll('.skin').forEach(b=>b.classList.toggle('active',b===btn));beep(520,.06);draw();
+  }));
+  document.addEventListener('keydown',e=>{
+    const keys={ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down',ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right'};
+    if(keys[e.key]){e.preventDefault();setDirection(keys[e.key])}
+    if(e.code==='Space'){e.preventDefault();if(running)togglePause();else start()}
+    if(e.key==='Enter'&&!running)start();
+  });
+  document.querySelectorAll('[data-dir]').forEach(btn=>btn.addEventListener('pointerdown',e=>{e.preventDefault();setDirection(btn.dataset.dir)}));
+  // Swipe steering for touchscreens.
+  let swipeX=0,swipeY=0;
+  canvas.addEventListener('touchstart',e=>{const p=e.changedTouches[0];swipeX=p.clientX;swipeY=p.clientY},{passive:true});
+  canvas.addEventListener('touchend',e=>{
+    const p=e.changedTouches[0],dx=p.clientX-swipeX,dy=p.clientY-swipeY;
+    if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;
+    setDirection(Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up'));
+  },{passive:true});
+
+  reset();
+  raf=requestAnimationFrame(animate);
+  window.addEventListener('beforeunload',()=>{clearInterval(timer);cancelAnimationFrame(raf)});
+})();
+</script>
+</body>
+</html>
